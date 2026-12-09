@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
-import { getPreps, getQuestions } from "@/lib/learn"
+import { getPreps, getQuestions, orUnavailable } from "@/lib/learn"
+import { LearnUnavailable } from "@/components/learn/unavailable"
 import { QuestionCard } from "@/components/learn/question-card"
 import { SiteHeader } from "@/components/layout/site-header"
 import { MainLayout } from "@/components/layout/main-layout"
@@ -9,13 +10,16 @@ import { PageIntro } from "@/components/layout/page-intro"
 import { cn } from "@/lib/utils"
 
 export default async function LearnPage() {
-  const preps = await getPreps()
-  const sections = await Promise.all(
-    preps.map(async (prep) => ({
-      prep,
-      questions: (await getQuestions(prep.id)).slice(0, 6),
-    }))
-  )
+  const sections = await orUnavailable(async () => {
+    const preps = await getPreps()
+    return Promise.all(
+      preps.map(async (prep) => ({
+        prep,
+        questions: (await getQuestions(prep.id)).slice(0, 6),
+      }))
+    )
+  })
+  if (!sections) return <LearnUnavailable />
 
   return (
     <>

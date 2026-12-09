@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation"
 import Link from "next/link"
 import { ChevronLeft } from "lucide-react"
-import { getPreps, getQuestion, getQuestions } from "@/lib/learn"
+import { getPreps, getQuestion, getQuestions, orUnavailable, UNAVAILABLE_SLUG } from "@/lib/learn"
+import { LearnUnavailable } from "@/components/learn/unavailable"
 import { MDXRemote } from "next-mdx-remote/rsc"
 import remarkMath from "remark-math"
 import rehypeKatex from "rehype-katex"
@@ -12,17 +13,16 @@ import { Footer } from "@/components/layout/footer"
 import { FocusMode } from "@/components/learn/focus-mode"
 
 export async function generateStaticParams() {
-  const preps = await getPreps()
-  const params: { prep: string; questionId: string }[] = []
-
-  for (const prep of preps) {
-    const questions = await getQuestions(prep.id)
-    for (const question of questions) {
-      params.push({ prep: prep.id, questionId: question.slug })
+  const params = await orUnavailable(async () => {
+    const params: { prep: string; questionId: string }[] = []
+    for (const prep of await getPreps()) {
+      for (const question of await getQuestions(prep.id)) {
+        params.push({ prep: prep.id, questionId: question.slug })
+      }
     }
-  }
-
-  return params
+    return params
+  })
+  return params ?? [{ prep: UNAVAILABLE_SLUG, questionId: UNAVAILABLE_SLUG }]
 }
 
 export async function generateMetadata({
@@ -31,7 +31,7 @@ export async function generateMetadata({
   params: Promise<{ prep: string; questionId: string }>
 }) {
   const { prep, questionId } = await params
-  const question = await getQuestion(prep, questionId)
+  const question = await orUnavailable(() => getQuestion(prep, questionId))
 
   if (!question) {
     return {}
@@ -49,16 +49,19 @@ export default async function QuestionPage({
   params: Promise<{ prep: string; questionId: string }>
 }) {
   const { prep, questionId } = await params
-  const question = await getQuestion(prep, questionId)
+  const loaded = await orUnavailable(async () => {
+    const question = await getQuestion(prep, questionId)
+    if (!question) return undefined
+    const siblingQuestions = (await getQuestions(prep)).map((q) => ({
+      slug: q.slug,
+      topic: q.topic,
+    }))
+    return { question, siblingQuestions }
+  })
 
-  if (!question) {
-    notFound()
-  }
-
-  const siblingQuestions = (await getQuestions(prep)).map((q) => ({
-    slug: q.slug,
-    topic: q.topic,
-  }))
+  if (loaded === null) return <LearnUnavailable />
+  if (!loaded) notFound()
+  const { question, siblingQuestions } = loaded
 
   return (
     <>

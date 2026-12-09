@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
-import { getPreps, getQuestions } from "@/lib/learn"
+import { getPreps, getQuestions, orUnavailable, UNAVAILABLE_SLUG } from "@/lib/learn"
+import { LearnUnavailable } from "@/components/learn/unavailable"
 import { QuestionCard } from "@/components/learn/question-card"
 import { SiteHeader } from "@/components/layout/site-header"
 import { MainLayout } from "@/components/layout/main-layout"
@@ -9,7 +10,8 @@ import { Footer } from "@/components/layout/footer"
 import { PageIntro } from "@/components/layout/page-intro"
 
 export async function generateStaticParams() {
-  const preps = await getPreps()
+  const preps = await orUnavailable(getPreps)
+  if (!preps) return [{ prep: UNAVAILABLE_SLUG }]
   return preps.map((prep) => ({ prep: prep.id }))
 }
 
@@ -19,7 +21,7 @@ export async function generateMetadata({
   params: Promise<{ prep: string }>
 }) {
   const { prep: prepId } = await params
-  const prep = (await getPreps()).find((p) => p.id === prepId)
+  const prep = (await orUnavailable(getPreps))?.find((p) => p.id === prepId)
 
   if (!prep) {
     return {}
@@ -37,13 +39,14 @@ export default async function PrepPage({
   params: Promise<{ prep: string }>
 }) {
   const { prep: prepId } = await params
-  const prep = (await getPreps()).find((p) => p.id === prepId)
+  const loaded = await orUnavailable(async () => {
+    const prep = (await getPreps()).find((p) => p.id === prepId)
+    return prep ? { prep, questions: await getQuestions(prep.id) } : undefined
+  })
 
-  if (!prep) {
-    notFound()
-  }
-
-  const questions = await getQuestions(prep.id)
+  if (loaded === null) return <LearnUnavailable />
+  if (!loaded) notFound()
+  const { prep, questions } = loaded
 
   return (
     <>
