@@ -6,6 +6,7 @@ import { FileIcon, AlertCircle, Info, CheckCircle, AlertTriangle } from "lucide-
 import { Presentation } from "@/components/mdx/step-container"
 import { AutoCarousel } from "@/components/mdx/auto-carousel"
 import { Icon } from "@/components/mdx/icon"
+import { ThankYou } from "@/components/mdx/thank-you"
 import { DatabaseDiagram } from "@/components/mdx/database-diagram"
 import { CopyButton } from "@/components/mdx/copy-button"
 import { LatestBlog } from "@/components/mdx/latest-blog"
@@ -316,8 +317,24 @@ export const mdxComponents = {
   Icon,
   DatabaseDiagram,
   LatestBlog,
-  Step: ({ title, children }: { title?: string; children: React.ReactNode }) => (
-    <div className="w-full" data-title={title}>
+  ThankYou,
+  Step: ({
+    title,
+    optional,
+    presentationOnly,
+    children,
+  }: {
+    title?: string
+    optional?: boolean
+    presentationOnly?: boolean
+    children: React.ReactNode
+  }) => (
+    <div
+      className="w-full"
+      data-title={title}
+      data-optional={optional ? "" : undefined}
+      data-presentation-only={presentationOnly ? "" : undefined}
+    >
       {children}
     </div>
   ),

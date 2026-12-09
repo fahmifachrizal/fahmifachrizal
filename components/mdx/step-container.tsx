@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { ChevronRight, ChevronLeft, Maximize, Minimize, Info } from "lucide-react"
+import { Check, ChevronRight, ChevronLeft, Maximize, Minimize, Info } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 interface PresentationProps {
@@ -20,7 +20,22 @@ export function Presentation({ children }: PresentationProps) {
     const [fit, setFit] = React.useState({ scale: 1, height: 0 })
 
     // Filter children to remove whitespace/nulls
-    const steps = React.Children.toArray(children).filter(Boolean)
+    const allSteps = React.Children.toArray(children).filter(Boolean)
+
+    // A <Step optional> or <Step presentationOnly> arrives here as the div Step
+    // renders (it is a server component), so its flags are read from data
+    // attributes. Optional slides are off by default and join the presentation
+    // only when ticked; presentation-only slides (the closing Thank You) are in
+    // every presentation and never in the reading view.
+    const stepData = (step: React.ReactNode) =>
+        React.isValidElement<Record<string, unknown>>(step) ? step.props : {}
+    const isOptional = (step: React.ReactNode) => stepData(step)["data-optional"] !== undefined
+    const isPresentationOnly = (step: React.ReactNode) =>
+        stepData(step)["data-presentation-only"] !== undefined
+    const optionalSteps = allSteps.filter(isOptional)
+    const readingSteps = allSteps.filter((step) => !isPresentationOnly(step))
+    const [includeOptional, setIncludeOptional] = React.useState(false)
+    const steps = includeOptional ? allSteps : allSteps.filter((step) => !isOptional(step))
     const totalSteps = steps.length
 
     const next = () => {
@@ -175,6 +190,28 @@ export function Presentation({ children }: PresentationProps) {
                             <Maximize className="size-4" />
                             Start Presentation
                         </Button>
+                        <div className="flex flex-col gap-2">
+                            {optionalSteps.map((_, i) => (
+                                <label
+                                    key={i}
+                                    className="flex w-full cursor-pointer items-center justify-center gap-2 text-sm"
+                                >
+                                    <span className="relative size-4 shrink-0">
+                                        <input
+                                            type="checkbox"
+                                            checked={includeOptional}
+                                            onChange={(e) => {
+                                                setIncludeOptional(e.target.checked)
+                                                setCurrentStep(0)
+                                            }}
+                                            className="peer size-4 cursor-pointer appearance-none border border-foreground bg-transparent checked:bg-foreground"
+                                        />
+                                        <Check aria-hidden strokeWidth={3} className="pointer-events-none absolute inset-0.5 size-3 text-background opacity-0 peer-checked:opacity-100" />
+                                    </span>
+                                    Include latest blog
+                                </label>
+                            ))}
+                        </div>
                         <div className="text-xs text-center text-muted-foreground">
                             {totalSteps} slides • 15 min read
                         </div>
@@ -182,7 +219,7 @@ export function Presentation({ children }: PresentationProps) {
                 </div>
 
                 <div className="space-y-16">
-                    {steps.map((step, index) => (
+                    {readingSteps.map((step, index) => (
                         <div key={index} className="scroll-mt-24 border-b pb-12 last:border-0 last:pb-0">
                             {step}
                         </div>
